@@ -221,6 +221,12 @@ export const AdminPage: React.FC = () => {
         <div className="tech-grid-bg pointer-events-none fixed inset-0 opacity-75" />
         <div className="relative z-10 mx-auto w-full max-w-md rounded-2xl border border-white/12 bg-[#0A0F1A] p-7 sm:p-8 shadow-[0_24px_60px_rgba(0,0,0,0.8)] space-y-6">
           <div className="space-y-2">
+            <a
+              href="/"
+              className="inline-block text-xs font-medium text-[#60A5FA] hover:text-white transition-colors"
+            >
+              ← Voltar ao site
+            </a>
             <div className="flex items-center gap-2 text-xs font-semibold text-[#60A5FA]">
               <ShieldCheck className="w-4 h-4" />
               <span>ÁREA RESTRITA ADM · 𝐸𝑁𝑅𝐼𝐶𝐾 ™</span>
@@ -333,7 +339,13 @@ export const AdminPage: React.FC = () => {
           </span>
         </div>
 
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-2 sm:gap-3">
+          <a
+            href="/"
+            className="rounded-lg border border-white/15 px-3 py-1.5 text-xs font-medium text-slate-300 hover:text-white hover:border-white/30 transition-colors whitespace-nowrap"
+          >
+            ← Voltar ao site
+          </a>
           <button
             type="button"
             onClick={() => void refreshData(adminToken)}

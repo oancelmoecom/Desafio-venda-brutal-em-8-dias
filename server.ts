@@ -29,6 +29,8 @@ import {
   DAY_REQUIRED_TASKS,
   calculateProgressSummary,
   createInitialExecutionLog,
+  isSectionId,
+  isSectionUnlocked,
 } from './src/domain/progression.ts';
 
 dotenv.config();
@@ -229,6 +231,9 @@ async function startServer() {
         completedTasks: member.completedTasks,
         notes: member.notes,
         executionLog: member.executionLog,
+        lastSection: isSectionUnlocked(member.lastSection, member.completedTasks)
+          ? member.lastSection
+          : 'inicio',
       },
       curriculum: CURRICULUM_DATA,
     });
@@ -284,6 +289,9 @@ async function startServer() {
         completedTasks: member.completedTasks,
         notes: member.notes,
         executionLog: member.executionLog,
+        lastSection: isSectionUnlocked(member.lastSection, member.completedTasks)
+          ? member.lastSection
+          : 'inicio',
       },
       curriculum: CURRICULUM_DATA,
     });
@@ -547,6 +555,9 @@ async function startServer() {
         completedTasks: member.completedTasks,
         notes: member.notes,
         executionLog: member.executionLog,
+        lastSection: isSectionUnlocked(member.lastSection, member.completedTasks)
+          ? member.lastSection
+          : 'inicio',
       },
       curriculum: CURRICULUM_DATA,
     });
@@ -612,6 +623,14 @@ async function startServer() {
       appendActivityEvent(store, 'completed_challenge', member.email, 'Concluiu todas as 8 missões.');
     }
 
+    if (
+      typeof req.body?.lastSection === 'string' &&
+      isSectionId(req.body.lastSection) &&
+      isSectionUnlocked(req.body.lastSection, member.completedTasks)
+    ) {
+      member.lastSection = req.body.lastSection;
+    }
+
     member.updatedAt = new Date().toISOString();
     writeStoreSync(store);
 
@@ -619,6 +638,7 @@ async function startServer() {
       completedTasks: member.completedTasks,
       notes: member.notes,
       executionLog: member.executionLog,
+      lastSection: member.lastSection,
     });
   });
 

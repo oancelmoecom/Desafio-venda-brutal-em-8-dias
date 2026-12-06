@@ -16,6 +16,31 @@ export type SectionId =
   | 'biblioteca'
   | 'proximo-passo';
 
+export const VALID_SECTION_IDS: readonly SectionId[] = [
+  'inicio',
+  'regras',
+  'dia-1',
+  'dia-2',
+  'dia-3',
+  'dia-4',
+  'dia-5',
+  'dia-6',
+  'dia-7',
+  'dia-8',
+  'prompts',
+  'scripts',
+  'trafego',
+  'bonus',
+  'biblioteca',
+  'proximo-passo',
+];
+
+const SECTION_ID_SET = new Set<string>(VALID_SECTION_IDS);
+
+export function isSectionId(value: string): value is SectionId {
+  return SECTION_ID_SET.has(value);
+}
+
 export interface ExecutionDayRow {
   day: number;
   posts: number;

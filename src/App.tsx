@@ -1,8 +1,13 @@
 import React, { Component, useEffect, useState } from 'react';
-import { LogOut, Menu } from 'lucide-react';
+import { ArrowLeft, LogOut, Menu } from 'lucide-react';
 import type { CurriculumPayload } from './data/curriculumTypes';
 import type { ExecutionDayRow, SectionId } from './domain/progression';
-import { calculateProgressSummary, toggleTaskInList } from './domain/progression';
+import {
+  calculateProgressSummary,
+  isSectionId,
+  isSectionUnlocked,
+  toggleTaskInList,
+} from './domain/progression';
 import {
   bootstrapMemberSession,
   fetchCurrentMemberSession,
@@ -25,6 +30,20 @@ import {
 } from './components/ArsenalSections';
 import { LibrarySection } from './components/LibrarySection';
 import { NextStepSection } from './components/NextStepSection';
+
+type ParsedHashRoute =
+  | { kind: 'landing' }
+  | { kind: 'landing-explicit' }
+  | { kind: 'login' }
+  | { kind: 'member'; section: SectionId };
+
+function parseHashRoute(): ParsedHashRoute {
+  const raw = window.location.hash.replace(/^#/, '');
+  if (raw === 'entrar') return { kind: 'login' };
+  if (raw === 'inicio-acesso') return { kind: 'landing-explicit' };
+  if (isSectionId(raw)) return { kind: 'member', section: raw };
+  return { kind: 'landing' };
+}
 
 class AppErrorBoundary extends Component<
   { children: React.ReactNode },
@@ -70,9 +89,11 @@ function MembersApp() {
   const [token, setToken] = useState<string | null>(null);
   const [member, setMember] = useState<MemberSessionData | null>(null);
   const [curriculum, setCurriculum] = useState<CurriculumPayload | null>(null);
-  const [showAuthScreen, setShowAuthScreen] = useState(false);
+  const [showAuthScreen, setShowAuthScreen] = useState(() => parseHashRoute().kind === 'login');
+  const [viewingLandingAsMember, setViewingLandingAsMember] = useState(false);
   const [loginError, setLoginError] = useState<string | null>(null);
   const [activeSection, setActiveSection] = useState<SectionId>('inicio');
+  const [sectionHistory, setSectionHistory] = useState<SectionId[]>([]);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [saving, setSaving] = useState(false);
   const [syncError, setSyncError] = useState<string | null>(null);
@@ -87,15 +108,42 @@ function MembersApp() {
     bootstrapMemberSession()
       .then((session) => {
         if (cancelled) return;
+        const hashRoute = parseHashRoute();
+
         if (session.authenticated) {
           setToken(session.token);
           setMember(session.member);
           setCurriculum(session.curriculum);
           setLoginError(null);
+          setShowAuthScreen(false);
+
+          const savedSection =
+            session.member.lastSection &&
+            isSectionUnlocked(session.member.lastSection, session.member.completedTasks)
+              ? session.member.lastSection
+              : 'inicio';
+
+          const targetSection =
+            hashRoute.kind === 'member' &&
+            isSectionUnlocked(hashRoute.section, session.member.completedTasks)
+              ? hashRoute.section
+              : savedSection;
+
+          setActiveSection(targetSection);
+          setSectionHistory(targetSection !== 'inicio' ? ['inicio'] : []);
+
+          if (hashRoute.kind === 'landing-explicit') {
+            setViewingLandingAsMember(true);
+          } else {
+            setViewingLandingAsMember(false);
+            window.history.replaceState({ view: 'member', section: targetSection }, '', `#${targetSection}`);
+          }
         } else {
           if (session.revoked) {
             setLoginError(session.error || 'Acesso revogado pelo administrador.');
             setShowAuthScreen(true);
+          } else {
+            setShowAuthScreen(hashRoute.kind === 'login');
           }
           setToken(null);
           setMember(null);
@@ -119,6 +167,40 @@ function MembersApp() {
     };
   }, [isAdminRoute]);
 
+  // Sync browser Back / Forward buttons cleanly across Landing, Login, and Member sections
+  useEffect(() => {
+    if (isAdminRoute) return;
+
+    const handlePopState = () => {
+      const route = parseHashRoute();
+      if (!member) {
+        setShowAuthScreen(route.kind === 'login');
+        return;
+      }
+
+      if (route.kind === 'landing' || route.kind === 'landing-explicit') {
+        setViewingLandingAsMember(true);
+        return;
+      }
+
+      if (route.kind === 'login') {
+        setViewingLandingAsMember(false);
+        window.history.replaceState({ view: 'member', section: activeSection }, '', `#${activeSection}`);
+        return;
+      }
+
+      setViewingLandingAsMember(false);
+      if (isSectionUnlocked(route.section, member.completedTasks)) {
+        setActiveSection(route.section);
+      } else {
+        setActiveSection('inicio');
+      }
+    };
+
+    window.addEventListener('popstate', handlePopState);
+    return () => window.removeEventListener('popstate', handlePopState);
+  }, [isAdminRoute, member, activeSection]);
+
   // Re-validate server-side authorization when returning to tab so blocked/deleted users are logged out immediately
   useEffect(() => {
     if (isAdminRoute || !member) return;
@@ -134,6 +216,7 @@ function MembersApp() {
         const msg = err instanceof Error ? err.message : 'Acesso revogado pelo administrador.';
         setLoginError(msg);
         setShowAuthScreen(true);
+        setViewingLandingAsMember(false);
         setToken(null);
         setMember(null);
         setCurriculum(null);
@@ -158,8 +241,11 @@ function MembersApp() {
     setMember(null);
     setCurriculum(null);
     setShowAuthScreen(false);
+    setViewingLandingAsMember(false);
     setActiveSection('inicio');
+    setSectionHistory([]);
     setSyncError(null);
+    window.history.replaceState({ view: 'landing' }, '', '#inicio-acesso');
   };
 
   if (!authReady) {
@@ -172,7 +258,14 @@ function MembersApp() {
 
   if (!member || !curriculum) {
     if (!showAuthScreen && !loginError) {
-      return <AccessLandingPage onEnterAuth={() => setShowAuthScreen(true)} />;
+      return (
+        <AccessLandingPage
+          onEnterAuth={() => {
+            setShowAuthScreen(true);
+            window.history.pushState({ view: 'login' }, '', '#entrar');
+          }}
+        />
+      );
     }
 
     return (
@@ -181,14 +274,41 @@ function MembersApp() {
         onBack={() => {
           setLoginError(null);
           setShowAuthScreen(false);
+          window.history.pushState({ view: 'landing' }, '', '#inicio-acesso');
         }}
         onSuccess={(res) => {
           setLoginError(null);
           setShowAuthScreen(false);
+          setViewingLandingAsMember(false);
           setToken(res.token);
           setMember(res.member);
           setCurriculum(res.curriculum);
-          setActiveSection('inicio');
+
+          const resumeSection =
+            res.member.lastSection &&
+            isSectionUnlocked(res.member.lastSection, res.member.completedTasks)
+              ? res.member.lastSection
+              : 'inicio';
+
+          setActiveSection(resumeSection);
+          setSectionHistory(resumeSection !== 'inicio' ? ['inicio'] : []);
+          window.history.replaceState({ view: 'member', section: resumeSection }, '', `#${resumeSection}`);
+        }}
+      />
+    );
+  }
+
+  if (viewingLandingAsMember) {
+    return (
+      <AccessLandingPage
+        hasActiveSession
+        onResumeMemberArea={() => {
+          setViewingLandingAsMember(false);
+          window.history.pushState({ view: 'member', section: activeSection }, '', `#${activeSection}`);
+        }}
+        onEnterAuth={() => {
+          setViewingLandingAsMember(false);
+          window.history.pushState({ view: 'member', section: activeSection }, '', `#${activeSection}`);
         }}
       />
     );
@@ -196,13 +316,19 @@ function MembersApp() {
 
   const summary = calculateProgressSummary(member.completedTasks);
 
-  const persistProgress = async (patch: {
-    completedTasks?: string[];
-    notes?: Record<string, string>;
-    executionLog?: ExecutionDayRow[];
-  }) => {
-    setSaving(true);
-    setSyncError(null);
+  const persistProgress = async (
+    patch: {
+      completedTasks?: string[];
+      notes?: Record<string, string>;
+      executionLog?: ExecutionDayRow[];
+      lastSection?: SectionId;
+    },
+    silent = false,
+  ) => {
+    if (!silent) {
+      setSaving(true);
+      setSyncError(null);
+    }
     try {
       const updated = await saveMemberProgress(token, patch);
       setMember((prev) =>
@@ -212,22 +338,27 @@ function MembersApp() {
               completedTasks: updated.completedTasks,
               notes: updated.notes,
               executionLog: updated.executionLog,
+              lastSection: updated.lastSection ?? prev.lastSection,
             }
           : prev,
       );
     } catch (err) {
-      const msg = err instanceof Error ? err.message : 'Erro ao salvar progresso.';
-      setSyncError(msg);
-      if (
-        msg.toLowerCase().includes('revogado') ||
-        msg.toLowerCase().includes('não autorizado') ||
-        msg.toLowerCase().includes('inválida') ||
-        msg.toLowerCase().includes('expirada')
-      ) {
-        void handleLogout();
+      if (!silent) {
+        const msg = err instanceof Error ? err.message : 'Erro ao salvar progresso.';
+        setSyncError(msg);
+        if (
+          msg.toLowerCase().includes('revogado') ||
+          msg.toLowerCase().includes('não autorizado') ||
+          msg.toLowerCase().includes('inválida') ||
+          msg.toLowerCase().includes('expirada')
+        ) {
+          void handleLogout();
+        }
       }
     } finally {
-      setSaving(false);
+      if (!silent) {
+        setSaving(false);
+      }
     }
   };
 
@@ -249,7 +380,43 @@ function MembersApp() {
   };
 
   const handleNavigate = (section: SectionId) => {
+    if (section !== activeSection) {
+      setSectionHistory((prev) =>
+        prev[prev.length - 1] === activeSection ? prev : [...prev.slice(-19), activeSection],
+      );
+      window.history.pushState({ view: 'member', section }, '', `#${section}`);
+    }
     setActiveSection(section);
+    setViewingLandingAsMember(false);
+    if (isSectionUnlocked(section, member.completedTasks)) {
+      void persistProgress({ lastSection: section }, true);
+    }
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const handleGoBack = () => {
+    if (sectionHistory.length > 0) {
+      const previous = sectionHistory[sectionHistory.length - 1];
+      setSectionHistory((prev) => prev.slice(0, -1));
+      setActiveSection(previous);
+      window.history.pushState({ view: 'member', section: previous }, '', `#${previous}`);
+      if (isSectionUnlocked(previous, member.completedTasks)) {
+        void persistProgress({ lastSection: previous }, true);
+      }
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      return;
+    }
+
+    if (activeSection !== 'inicio') {
+      setActiveSection('inicio');
+      window.history.pushState({ view: 'member', section: 'inicio' }, '', '#inicio');
+      void persistProgress({ lastSection: 'inicio' }, true);
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      return;
+    }
+
+    setViewingLandingAsMember(true);
+    window.history.pushState({ view: 'landing' }, '', '#inicio-acesso');
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
@@ -325,9 +492,9 @@ function MembersApp() {
       />
 
       <div className="lg:pl-80 flex flex-col min-h-screen">
-        {/* Compact Top Bar */}
+        {/* Compact Top Bar with explicit Voltar control */}
         <header className="sticky top-0 z-20 h-14 bg-[#05070B]/90 backdrop-blur-md border-b border-white/10 px-4 sm:px-8 flex items-center justify-between gap-4">
-          <div className="flex items-center gap-3 min-w-0">
+          <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
             <button
               type="button"
               onClick={() => setMobileMenuOpen(true)}
@@ -335,6 +502,14 @@ function MembersApp() {
               className="lg:hidden p-2 -ml-2 rounded-lg text-slate-300 hover:text-white hover:bg-white/5"
             >
               <Menu className="w-5 h-5" />
+            </button>
+            <button
+              type="button"
+              onClick={handleGoBack}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-white/15 px-2.5 py-1.5 text-xs font-medium text-slate-300 hover:text-white hover:border-[#3B82F6]/60 transition-colors shrink-0"
+            >
+              <ArrowLeft className="w-3.5 h-3.5" />
+              <span>Voltar</span>
             </button>
             <span className="font-display text-sm font-bold text-white truncate">
               VENDA BRUTAL EM 8 DIAS
@@ -361,7 +536,7 @@ function MembersApp() {
           {syncError && (
             <div
               role="alert"
-              className="mb-6 rounded-xl border border-red-500/35 bg-red-950/30 px-4 py-3 text-sm text-red-200"
+              className="mb-6 rounded-xl border border-red-500/35 bg-red-950/30 px-4 py-3 text-sm text-red-200 max-w-4xl mx-auto text-center"
             >
               {syncError}
             </div>

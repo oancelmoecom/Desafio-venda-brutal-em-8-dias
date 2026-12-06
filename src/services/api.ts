@@ -1,5 +1,5 @@
 import type { CurriculumPayload } from '../data/curriculumTypes';
-import type { ExecutionDayRow } from '../domain/progression';
+import type { ExecutionDayRow, SectionId } from '../domain/progression';
 
 export interface MemberSessionData {
   email: string;
@@ -7,6 +7,7 @@ export interface MemberSessionData {
   completedTasks: string[];
   notes: Record<string, string>;
   executionLog: ExecutionDayRow[];
+  lastSection?: SectionId;
 }
 
 export interface MemberSummaryRow {
@@ -140,11 +141,13 @@ export async function saveMemberProgress(
     completedTasks?: string[];
     notes?: Record<string, string>;
     executionLog?: ExecutionDayRow[];
+    lastSection?: SectionId;
   },
 ): Promise<{
   completedTasks: string[];
   notes: Record<string, string>;
   executionLog: ExecutionDayRow[];
+  lastSection?: SectionId;
 }> {
   const res = await fetch('/api/member/progress', {
     method: 'PUT',
@@ -162,6 +165,7 @@ export async function saveMemberProgress(
     completedTasks: string[];
     notes: Record<string, string>;
     executionLog: ExecutionDayRow[];
+    lastSection?: SectionId;
   };
 }
 

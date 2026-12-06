@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import type { ExecutionDayRow } from '../src/domain/progression.ts';
-import { createInitialExecutionLog } from '../src/domain/progression.ts';
+import type { ExecutionDayRow, SectionId } from '../src/domain/progression.ts';
+import { createInitialExecutionLog, isSectionId } from '../src/domain/progression.ts';
 
 export type ActivityEventType =
   | 'login'
@@ -36,6 +36,7 @@ export interface MemberRecord {
   completedTasks: string[];
   notes: Record<string, string>;
   executionLog: ExecutionDayRow[];
+  lastSection: SectionId;
 }
 
 export interface StoreSchema {
@@ -102,6 +103,10 @@ function ensureStoreFile(): StoreSchema {
             Array.isArray(val.executionLog) && val.executionLog.length === 8
               ? val.executionLog
               : createInitialExecutionLog(),
+          lastSection:
+            typeof val.lastSection === 'string' && isSectionId(val.lastSection)
+              ? val.lastSection
+              : 'inicio',
         };
       }
     }
@@ -187,5 +192,6 @@ export function createDefaultMemberRecord(
     completedTasks: [],
     notes: {},
     executionLog: createInitialExecutionLog(),
+    lastSection: 'inicio',
   };
 }

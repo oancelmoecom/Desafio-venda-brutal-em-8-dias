@@ -5,10 +5,14 @@ dotenv.config();
 
 const EPHEMERAL_FALLBACK_SECRET = crypto.randomBytes(32).toString('hex');
 
-function getSessionSecret(): string {
+function getSessionSecret(secretOverride?: string | null): string {
   const configured = process.env.SESSION_SECRET?.trim();
   if (configured && configured.length >= 16) {
     return configured;
+  }
+  const dbSecret = typeof secretOverride === 'string' ? secretOverride.trim() : '';
+  if (dbSecret.length >= 16) {
+    return dbSecret;
   }
   return EPHEMERAL_FALLBACK_SECRET;
 }
@@ -48,17 +52,26 @@ export function verifyPassword(password: string, storedHash: string): boolean {
   }
 }
 
-export function signSessionToken(payload: Omit<SessionTokenPayload, 'exp'>): string {
+export function signSessionToken(
+  payload: Omit<SessionTokenPayload, 'exp'>,
+  secretOverride?: string | null,
+): string {
   const fullPayload: SessionTokenPayload = {
     ...payload,
     exp: Date.now() + TOKEN_TTL_MS,
   };
   const encoded = Buffer.from(JSON.stringify(fullPayload), 'utf8').toString('base64url');
-  const sig = crypto.createHmac('sha256', getSessionSecret()).update(encoded).digest('base64url');
+  const sig = crypto
+    .createHmac('sha256', getSessionSecret(secretOverride))
+    .update(encoded)
+    .digest('base64url');
   return `${encoded}.${sig}`;
 }
 
-export function verifySessionToken(token: string): SessionTokenPayload | null {
+export function verifySessionToken(
+  token: string,
+  secretOverride?: string | null,
+): SessionTokenPayload | null {
   if (!token || typeof token !== 'string') return null;
   const parts = token.split('.');
   if (parts.length !== 2) return null;
@@ -67,7 +80,7 @@ export function verifySessionToken(token: string): SessionTokenPayload | null {
 
   try {
     const expectedSig = crypto
-      .createHmac('sha256', getSessionSecret())
+      .createHmac('sha256', getSessionSecret(secretOverride))
       .update(encoded)
       .digest('base64url');
     const sigBuf = Buffer.from(sig, 'utf8');

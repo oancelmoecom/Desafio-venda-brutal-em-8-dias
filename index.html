@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="pt-BR" class="dark">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <script>
+      (function () {
+        try {
+          var ownDesc = Object.getOwnPropertyDescriptor(window, 'fetch');
+          var proto = Object.getPrototypeOf(window);
+          var protoDesc = proto ? Object.getOwnPropertyDescriptor(proto, 'fetch') : null;
+          var needsWritable =
+            (ownDesc && !ownDesc.writable && ownDesc.configurable) ||
+            (!ownDesc && protoDesc && !protoDesc.writable);
+          if (needsWritable) {
+            var fn = window.fetch;
+            if (typeof fn === 'function') {
+              Object.defineProperty(window, 'fetch', {
+                value: fn.bind(window),
+                writable: true,
+                enumerable: true,
+                configurable: true,
+              });
+            }
+          }
+        } catch (_) {}
+
+        function isExtensionError(filename, stack) {
+          return (
+            (typeof filename === 'string' && filename.indexOf('chrome-extension://') === 0) ||
+            (typeof stack === 'string' && stack.indexOf('chrome-extension://') !== -1)
+          );
+        }
+
+        window.addEventListener(
+          'error',
+          function (ev) {
+            var stack = ev && ev.error && ev.error.stack;
+            if (ev && isExtensionError(ev.filename, stack)) {
+              ev.preventDefault();
+              ev.stopImmediatePropagation();
+            }
+          },
+          true
+        );
+
+        window.addEventListener(
+          'unhandledrejection',
+          function (ev) {
+            var reason = ev && ev.reason;
+            var stack = reason && reason.stack;
+            if (isExtensionError('', stack)) {
+              ev.preventDefault();
+              ev.stopImmediatePropagation();
+            }
+          },
+          true
+        );
+      })();
+    </script>
+    <title>VENDA BRUTAL EM 8 DIAS — 𝐸𝑁𝑅𝐼𝐶𝐾 ™</title>
+    <meta name="description" content="Área de membros exclusiva do protocolo de execução VENDA BRUTAL EM 8 DIAS da marca 𝐸𝑁𝑅𝐼𝐶𝐾 ™." />
+    <meta property="og:title" content="VENDA BRUTAL EM 8 DIAS — 𝐸𝑁𝑅𝐼𝐶𝐾 ™" />
+    <meta property="og:description" content="Área de membros exclusiva do protocolo de execução VENDA BRUTAL EM 8 DIAS da marca 𝐸𝑁𝑅𝐼𝐶𝐾 ™." />
+    <meta property="og:type" content="website" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400..700;1,9..40,400..700&family=JetBrains+Mono:wght@400;600;700&family=Outfit:wght@500;600;700;800&display=swap"
+      rel="stylesheet"
+    />
+  </head>
+  <body class="bg-[#05070B] text-[#F8FAFC] antialiased selection:bg-[#1E6BFF]/30 selection:text-white">
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>
+

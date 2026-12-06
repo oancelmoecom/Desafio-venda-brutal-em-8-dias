@@ -1,0 +1,168 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+@layer base {
+  :root {
+    --font-display: "Outfit", system-ui, sans-serif;
+    --font-body: "DM Sans", system-ui, sans-serif;
+    --font-mono: "JetBrains Mono", ui-monospace, monospace;
+  }
+
+  body {
+    font-family: var(--font-body);
+    background-color: #05070b;
+    color: #f8fafc;
+    overflow-x: hidden;
+  }
+
+  h1,
+  h2,
+  h3,
+  h4,
+  .font-display {
+    font-family: var(--font-display);
+  }
+
+  .font-mono {
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+/* Cakto-inspired technical grid backdrop */
+.tech-grid-bg {
+  background-image:
+    linear-gradient(to right, rgba(30, 107, 255, 0.06) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(30, 107, 255, 0.06) 1px, transparent 1px);
+  background-size: 42px 42px;
+}
+
+/* Electric blue glowing CTA button */
+.btn-electric {
+  background: linear-gradient(135deg, #1e6bff 0%, #0f4cd9 100%);
+  box-shadow:
+    0 0 24px rgba(30, 107, 255, 0.42),
+    inset 0 1px 0 rgba(255, 255, 255, 0.28);
+  transition:
+    transform 160ms cubic-bezier(0.16, 1, 0.3, 1),
+    box-shadow 160ms cubic-bezier(0.16, 1, 0.3, 1),
+    filter 160ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.btn-electric:hover:not(:disabled) {
+  transform: translateY(-1px);
+  box-shadow:
+    0 0 34px rgba(30, 107, 255, 0.65),
+    inset 0 1px 0 rgba(255, 255, 255, 0.38);
+  filter: brightness(1.06);
+}
+
+.btn-electric:active:not(:disabled) {
+  transform: translateY(0);
+}
+
+/* Lightweight CSS 3D animations */
+@keyframes floatSlow {
+  0%,
+  100% {
+    transform: translateY(0px) rotateX(6deg) rotateY(-8deg);
+  }
+  50% {
+    transform: translateY(-8px) rotateX(10deg) rotateY(8deg);
+  }
+}
+
+@keyframes orbitSpin {
+  0% {
+    transform: rotateX(72deg) rotateZ(0deg);
+  }
+  100% {
+    transform: rotateX(72deg) rotateZ(360deg);
+  }
+}
+
+@keyframes sandStream {
+  0% {
+    opacity: 0.35;
+    transform: translateY(-6px) scaleY(0.92);
+  }
+  50% {
+    opacity: 1;
+    transform: translateY(0px) scaleY(1);
+  }
+  100% {
+    opacity: 0.35;
+    transform: translateY(6px) scaleY(0.92);
+  }
+}
+
+@keyframes pulseHalo {
+  0%,
+  100% {
+    opacity: 0.45;
+    transform: scale(0.98);
+  }
+  50% {
+    opacity: 0.85;
+    transform: scale(1.04);
+  }
+}
+
+.animate-float-3d {
+  animation: floatSlow 6s ease-in-out infinite;
+  transform-style: preserve-3d;
+}
+
+.animate-orbit-3d {
+  animation: orbitSpin 14s linear infinite;
+}
+
+.animate-sand-stream {
+  animation: sandStream 2.2s ease-in-out infinite;
+}
+
+.animate-halo {
+  animation: pulseHalo 4s ease-in-out infinite;
+}
+
+/* 3D E-book Mockup */
+.ebook-stage {
+  perspective: 1200px;
+}
+
+.ebook-3d {
+  transform: rotateY(-16deg) rotateX(4deg);
+  transform-style: preserve-3d;
+  transition: transform 280ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.ebook-stage:hover .ebook-3d {
+  transform: rotateY(-7deg) rotateX(2deg) translateY(-4px);
+}
+
+.ebook-spine {
+  left: -24px;
+  width: 24px;
+  transform-origin: right center;
+  transform: rotateY(-90deg);
+}
+
+.ebook-pages {
+  right: -12px;
+  width: 12px;
+  transform-origin: left center;
+  transform: rotateY(90deg);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-float-3d,
+  .animate-orbit-3d,
+  .animate-sand-stream,
+  .animate-halo {
+    animation: none !important;
+  }
+  .ebook-3d,
+  .btn-electric {
+    transition: none !important;
+  }
+}
